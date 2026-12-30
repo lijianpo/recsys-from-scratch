@@ -1,0 +1,14 @@
+# 数据集:首次运行时自动下载(MovieLens-1M 不允许重新分发)
+/data/
+
+# 训练生成的模型,运行 train.py 就能重新得到
+*.pt
+/GBDT_LR/gbdt.txt
+
+# Python 缓存和虚拟环境
+__pycache__/
+.venv/
+
+# 本机的个人配置
+/CLAUDE.md
+/.claude/
