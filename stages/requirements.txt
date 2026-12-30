@@ -1,0 +1,2 @@
+-r Demo/requirements.txt
+faiss-cpu

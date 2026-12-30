@@ -1,6 +1,29 @@
 # recsys-from-scratch:从零实现推荐系统模型
 
-用 PyTorch 和 MovieLens-1M 数据集实现的 85 个推荐模型和专题(其中 word2vec 使用英文文本)。每个目录都可以单独运行,代码以简单易懂为主。
+这里有 **85 个基础模型与专题**，以及 [六阶段实战的 20 个练习](stages/README.md)。主要用 PyTorch 和 MovieLens-1M，中文讲解，CPU 可运行。词向量使用英文文本，在线实验使用模拟反馈。
+
+- 初学推荐算法可以从下方的 [8 个基础模型](#第一步先学这-8-个) 开始。
+- 想看模型怎样配合，可以直接读 [完整推荐链路](stages/RecSysPipeline/) 或启动 [选片室](stages/Demo/)。前 85 个项目仍然可以按原来的方式单独运行。
+
+## 快速体验完整推荐
+
+在仓库根目录激活 Python 环境后执行。首次启动会在本机训练所需的模型，以后复用权重。
+
+```bash
+python -m pip install -r stages/requirements.txt
+python stages/Demo/run.py
+```
+
+打开 [本地页面](http://127.0.0.1:8000/)，选择喜欢的电影，比较四路召回和重排前后的结果。用 `python stages/run.py` 查看各阶段的项目，用 `python stages/run.py --stage 1` 训练并评估第一阶段。
+
+| 阶段 | 实践问题 | 项目 |
+| --- | --- | --- |
+| 1 | 实验结果能否公平比较？ | [指标](stages/Metrics/) · [统一对照](stages/Benchmark/) · [负采样](stages/NegativeSampling/) · [多路召回](stages/MultiRecall/) |
+| 2 | 新用户、统计特征、多个目标和小模型怎么处理？ | [冷启动](stages/ColdStart/) · [特征工程](stages/FeatureEngineering/) · [多目标融合](stages/MultiObjective/) · [知识蒸馏](stages/Distillation/) |
+| 3 | 哪一步漏掉了用户喜欢的电影？ | [向量检索](stages/FaissRecall/) · [粗排](stages/CoarseRanking/) · [完整链路](stages/RecSysPipeline/) |
+| 4 | 怎么判断推荐策略有效？ | [探索与利用](stages/ExploreExploit/) · [A/B 实验](stages/ABTest/) · [曝光偏差](stages/SampleBias/) |
+| 5 | 模型能否直接生成电影编号？ | [VQ-VAE](stages/VQVAE/) · [RQ-VAE](stages/RQVAE/) · [TIGER](stages/TIGER/) · [HSTU](stages/HSTU/) |
+| 6 | 如何实时查看每次推荐的依据？ | [FastAPI 服务](stages/ModelServing/) · [交互演示](stages/Demo/) |
 
 ## 安装
 
@@ -38,7 +61,7 @@ python train.py                     # 训练
 python test.py                      # 测试
 ```
 
-每个目录的结构都一样,按这个顺序阅读:
+基础模型采用相同的目录结构，建议按这个顺序阅读。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -49,6 +72,8 @@ python test.py                      # 测试
 | `README.md` | 核心思想、结果、和论文的区别 |
 
 重排的目录多一个 `ranker.py`,是提供初始分数的简单精排模型。
+
+六阶段练习复用 [公共数据和训练函数](stages/common/)，各自的 README 说明了阅读顺序和实验设定。
 
 数据集在 `data/` 目录,所有项目共用。训练只用 CPU,大多数模型几分钟内完成;
 较慢的是 MIMN、TransAct、GRU4Rec、TDM、SDM、ComiRec、SASRec、BERT4Rec、GLocalK、ClickPrompt 和 word2vec。

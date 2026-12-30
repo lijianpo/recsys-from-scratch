@@ -12,3 +12,6 @@ __pycache__/
 # 本机的个人配置
 /CLAUDE.md
 /.claude/
+
+# 统一对照实验的本地结果
+/stages/Benchmark/results.csv

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>选片室 · 推荐算法实验室</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap brand">
+    <svg viewBox="0 0 44 44" width="40" height="40" aria-hidden="true">
+      <rect width="44" height="44" rx="11" fill="#e45430"/>
+      <path d="M9 9h26v26H9z" fill="#fffaf0"/>
+      <path d="M10 12h3m-3 5h3m-3 5h3m-3 5h3m-3 5h3m18-20h3m-3 5h3m-3 5h3m-3 5h3m-3 5h3" stroke="#e45430" stroke-width="2.5"/>
+      <path d="M19 15v14l10-7z" fill="#142e30"/>
+    </svg>
+    <h1>选片室</h1><span class="sub">推荐算法实验室</span>
+    <span id="status" role="status">正在载入…</span>
+    <a href="/docs" target="_blank" rel="noopener">API 文档 ↗</a>
+  </div>
+</header>
+<main class="wrap">
+  <section class="flow" aria-label="本次推荐流程">
+    <div><small>电影库</small><b id="total">—</b><span>MovieLens 1M</span></div>
+    <div><small>召回</small><b>—</b><span>候选合并</span></div>
+    <div><small>粗排</small><b>—</b><span>小型神经网络</span></div>
+    <div><small>精排</small><b>—</b><span>DeepFM</span></div>
+    <div><small>重排</small><b>—</b><span>MMR</span></div>
+  </section>
+  <div id="error" role="alert" hidden></div>
+  <div class="grid">
+    <aside class="card controls">
+      <div class="title"><h2>推荐设置</h2><button id="reset" class="link">重置</button></div>
+      <label class="inline" for="user">用户 ID <input id="user" type="number" min="1" max="6040" value="1"></label>
+      <p>保留用户长期偏好，手选近期喜欢的电影。</p>
+      <div class="inline"><label for="search">最近喜欢</label><button id="replay" class="link">载入原历史</button></div>
+      <input type="search" id="search" autocomplete="off" placeholder="搜索英文片名或电影 ID">
+      <div id="matches"></div>
+      <div id="favorites"></div>
+      <div class="inline"><small id="historyCount"></small><button class="link" id="clear">清空</button></div>
+      <hr>
+      <label for="mode">召回方式</label>
+      <select id="mode">
+        <option value="fusion">四路融合 · RRF</option>
+        <option value="ItemCF">协同过滤 · ItemCF</option>
+        <option value="YoutubeDNN">双塔 · YoutubeDNN</option>
+        <option value="Next">相邻转移 · Next</option>
+        <option value="Popular">热门 · Popular</option>
+      </select>
+      <div class="inline"><label for="lambda">重排相关性 λ</label><output id="value">0.92</output></div>
+      <input id="lambda" type="range" min="0" max="1" step=".01" value=".92">
+      <div class="inline"><small>更多样</small><small>更相关</small></div>
+      <p>调低 λ 会增加对相似电影的惩罚。设为 1 时保留精排顺序。</p>
+    </aside>
+    <section class="card results">
+      <div class="title"><h2>推荐列表</h2>
+        <div class="switch"><button id="before" aria-pressed="false">精排</button><button id="after" aria-pressed="true">重排</button></div>
+      </div>
+      <div class="summary"><span>前 20 部多样性</span><b id="diversity">—</b></div>
+      <div class="summary">精排按综合分排序，包括喜好概率、近期历史匹配和粗排名次。重排再兼顾多样性，所以喜欢概率不一定从高到低。</div>
+      <div class="row headings"><span>#</span><span>电影</span><span>喜欢概率</span><span>变化</span></div>
+      <div id="movies" aria-label="点击电影查看排序依据"></div>
+    </section>
+    <section class="card detail" id="detail">
+      <div class="title"><h2>为什么推荐</h2><span class="rank" id="rank"></span></div>
+      <h3 id="movieName">选择一部电影</h3>
+      <div id="genres"></div>
+      <div id="prob"></div>
+      <h4>召回来源</h4>
+      <div id="sources"></div>
+      <h4>历史注意力</h4>
+      <div id="attention"></div>
+      <p>条形长度表示这部电影对各条历史的关注程度，按电影类型的相似度计算。</p>
+      <button id="add" class="primary">＋ 加入最近喜欢</button>
+      <a class="back" href="#movies">返回推荐列表 ↑</a>
+    </section>
+  </div>
+  <footer>MovieLens 1M · 离线训练，实时推理。喜欢代表评分至少 4 分，非常喜欢代表 5 分。</footer>
+</main>
+</body>
+</html>
