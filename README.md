@@ -1,6 +1,6 @@
 # recsys-from-scratch:从零实现推荐系统模型
 
-用 PyTorch 和 MovieLens-1M 数据集实现的 77 个推荐模型和专题(其中 word2vec 使用英文文本)。每个目录都可以单独运行,代码以简单易懂为主。
+用 PyTorch 和 MovieLens-1M 数据集实现的 85 个推荐模型和专题(其中 word2vec 使用英文文本)。每个目录都可以单独运行,代码以简单易懂为主。
 
 ## 安装
 
@@ -48,23 +48,26 @@ python test.py                      # 测试
 | `test.py` | 在测试集上评估 |
 | `README.md` | 核心思想、结果、和论文的区别 |
 
+重排的目录多一个 `ranker.py`,是提供初始分数的简单精排模型。
+
 数据集在 `data/` 目录,所有项目共用。训练只用 CPU,大多数模型几分钟内完成;
 较慢的是 MIMN、TransAct、GRU4Rec、TDM、SDM、ComiRec、SASRec、BERT4Rec、GLocalK、ClickPrompt 和 word2vec。
 
 ## 先了解:一次推荐的过程
 
 ```
-全部电影(几千部) --召回--> 几百部 --精排--> 按分数排好序 --> 展示给用户
+全部电影(几千部) --召回--> 几百部 --精排--> 按分数排好序 --重排--> 调整顺序 --> 展示给用户
 ```
 
 - **召回**:从海量内容中快速挑出候选。要快,可以粗略一些。
 - **精排**:给每个候选仔细打分。要准,可以慢一些。这里的大部分模型都是精排模型,召回模型在 [第五部分](#五召回和序列推荐)。
+- **重排**:精排一次只看一部电影,重排要看整个列表,例如避免连续出现相似的电影。在 [第六部分](#六重排)。
 
 ## 学习建议
 
 ### 第一步:先学这 8 个
 
-77 个不用全看。按下面的顺序学,每个只比前面多一个新想法:
+85 个不用全看。按下面的顺序学,每个只比前面多一个新想法:
 
 | 顺序 | 模型 | 重点看什么 | 论文 |
 | --- | --- | --- | --- |
@@ -110,6 +113,7 @@ python test.py                      # 测试
 | 召回:多兴趣 | MIND -> ComiRec |
 | 召回:图 | DeepWalk -> EGES -> NGCF -> LightGCN -> PinSage |
 | 序列推荐 | SASRec -> BERT4Rec |
+| 重排 | MMR -> DPP -> SSD -> PRM -> Seq2Slate -> GeneratorEvaluator |
 
 准备找工作或做实际项目时,"真实系统中的问题" 这条路线值得优先看,它和用哪种模型无关,几乎都会遇到。
 
@@ -308,13 +312,50 @@ python test.py                      # 测试
 | [SASRec](SASRec/) | 2018 | 预测下一部看什么 | Transformer,每个位置只能看左边 | NDCG@10 0.1471(热门推荐 0.0146) | [论文](https://arxiv.org/abs/1808.09781 "Self-Attentive Sequential Recommendation") |
 | [BERT4Rec](BERT4Rec/) | 2019 | 预测下一部看什么 | 遮住几部电影,左右都看,猜出来 | NDCG@10 0.1215(没有训练充分) | [论文](https://arxiv.org/abs/1904.06690 "BERT4Rec: Sequential Recommendation with Bidirectional Encoder Representations from Transformer") |
 
-## 六、评分预测
+## 六、重排
+
+精排给每部电影单独打分,重排考虑**电影之间的影响**,决定整个列表怎么排。
+
+### 1. 多样性重排
+
+任务:从用户的 50 部候选中选出 20 部,既要喜欢,又不能太相似。不用训练,只要在验证集上选一个参数。
+规则是 NDCG 最多下降 1%,在此前提下选最多样的。
+
+| 模型 | 年份 | 要解决的问题 | 做法 | NDCG@20 | 多样性 | 相邻相似度 | 论文 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 不重排 | — | — | 直接用精排的顺序 | 0.7473 | 0.6304 | 0.3846 | — |
+| [MMR](MMR/) | 1998 | 分数高的常常是同一类 | 减去和已选电影的最大相似度 | 0.7418 | 0.6647 | 0.3156 | [论文](https://doi.org/10.1145/290941.291025 "The use of MMR, diversity-based reranking for reordering documents and producing summaries") |
+| [DPP](DPP/) | 2018 | MMR 只看最像的那一部 | 用行列式(体积)衡量整组电影 | 0.7443 | 0.6683 | 0.2937 | [论文](https://arxiv.org/abs/1709.05135 "Fast Greedy MAP Inference for Determinantal Point Process to Improve Recommendation Diversity") |
+| [SSD](SSD/) | 2021 | 信息流很长,用户只记得最近几条 | 只要求滑动窗口内不重复 | 0.7414 | 0.6796 | 0.2578 | [论文](https://arxiv.org/abs/2107.05204 "Sliding Spectrum Decomposition for Diversified Recommendation") |
+
+多样性越大越好,相邻相似度越小越好。
+
+### 2. 用模型重排
+
+任务:调整 20 部电影的顺序,让前 10 部的点击最多。
+点击是**模拟**的:连续看到相似的电影会 "腻"。指标是把新列表展示给模拟用户后的平均点击数(3 个随机种子的平均)。
+
+| 模型 | 年份 | 要解决的问题 | 做法 | 点击数 | 论文 |
+| --- | --- | --- | --- | --- | --- |
+| 不重排 | — | — | 直接用精排的顺序 | 4.03 | — |
+| 单独打分(对照) | — | — | 输入相同,但不看其他电影 | 4.10 | — |
+| [DLCM](DLCM/) | 2018 | 精排不知道列表里还有什么 | 用 GRU 概括整个列表,再重新打分 | 4.16 | [论文](https://arxiv.org/abs/1804.05936 "Learning a Deep Listwise Context Model for Ranking Refinement") |
+| [SetRank](SetRank/) | 2020 | 结果不应该受输入顺序影响 | 自注意力,不加位置向量 | 4.16 | [论文](https://arxiv.org/abs/1912.05891 "SetRank: Learning a Permutation-Invariant Ranking Model for Information Retrieval") |
+| [PRM](PRM/) | 2019 | GRU 只能依次传递信息 | Transformer + 位置 + 个性化向量 | 4.22 | [论文](https://arxiv.org/abs/1904.06813 "Personalized Re-ranking for Recommendation") |
+| [Seq2Slate](Seq2Slate/) | 2018 | 排序后上下文变了,分数不再准确 | 一部一部地选,每一步重新打分 | 4.30 | [论文](https://arxiv.org/abs/1810.02019 "Seq2Slate: Re-ranking and Slate Optimization with RNNs") |
+| [GeneratorEvaluator](GeneratorEvaluator/) | 2021 | 同上 | 生成多种排法,给完整的列表打分,选最好的 | 4.50 | [论文](https://arxiv.org/abs/2102.12057 "Revisit Recommender System in the Permutation Prospective") |
+
+- **没有上下文的影响,重排就学不到东西**。用真实评分训练时,这些模型和不重排没有区别,所以才需要模拟。
+- **先和简单的方法比**。在这个模拟环境中,只用 MMR 就有 4.46,超过了 PRM 和 Seq2Slate。
+- 模拟的用户很简单,这里的提升幅度不能代表真实系统。
+
+## 七、评分预测
 
 | 模型 | 年份 | 任务 | 做法 | 结果 | 论文 |
 | --- | --- | --- | --- | --- | --- |
 | [GLocalK](GLocalK/) | 2021 | 预测具体评几分 | 自编码器补全评分表,用两种核函数改进 | RMSE 0.8384(越小越好;电影平均分 0.9787) | [论文](https://arxiv.org/abs/2108.12184 "GLocal-K: Global and Local Kernels for Recommender Systems") |
 
-## 七、基础:词向量
+## 八、基础:词向量
 
 不是推荐模型,但 Item2Vec、DeepWalk、EGES 都用了它的训练方法。学召回之前可以先看。
 
